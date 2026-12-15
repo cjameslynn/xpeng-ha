@@ -314,12 +314,21 @@ def _parse_json(raw: str):
                 start = i
             depth += 1
         elif ch == "}":
-            if depth == -1:
-                continue
-            depth -= 1
             if depth == 0:
                 return json.loads(s[start : i + 1])
+            depth -= 1
+        if depth == 0:
+            return json.loads(s[start : i + 1])
     return None
+
+
+def _parse_set_cookies(raw: str) -> list[str]:
+    """从原始 HTTP 响应里提取 Set-Cookie 行。"""
+    cookies = []
+    for line in raw.split("\r\n"):
+        if line.lower().startswith("set-cookie:"):
+            cookies.append(line.split(":", 1)[1].strip())
+    return cookies
 
 
 # ---------------------------------------------------------------------------
@@ -357,7 +366,7 @@ class XpengApi:
         mtls: bool | None = None,
         extra_headers: dict | None = None,
     ) -> dict:
-        """打一个带完整双层签名的接口，返回 {"json": …, "pool": …}。"""
+        """打一个带完整双层签名的接口，返回 {"json": …, "pool": …, "set_cookie": …}。"""
         pool = self.keys()
         headers = _base_headers(self.device_id, uid)
         if extra_headers:
@@ -372,7 +381,29 @@ class XpengApi:
         res = _parse_json(raw)
         if res is None:
             raise XpengApiError(-1, "响应不是 JSON", path)
-        return {"json": res, "pool": pool, "raw": raw}
+        set_cookies = _parse_set_cookies(raw)
+        return {"json": res, "pool": pool, "raw": raw, "set_cookie": set_cookies}
+
+    def post_uc(
+        self,
+        path: str,
+        body: str,
+        *,
+        key_index: int = 3,
+        xid: str | None = None,
+        uid: str = "0",
+    ) -> dict:
+        """走 UC 主机（mTLS）的请求，用于登录流程。返回 {"json": …, "pool": …, "set_cookie": …}。"""
+        extra = {"Xp-Xid": xid} if xid else None
+        return self.post(
+            HOST_UC,
+            path,
+            body,
+            uid=uid,
+            key_index=key_index,
+            mtls=True,
+            extra_headers=extra,
+        )
 
     def call(self, path: str, body: dict | None = None, **opts) -> dict:
         """打一个业务接口，code != 200 抛 XpengApiError。"""

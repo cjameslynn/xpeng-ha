@@ -32,16 +32,25 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Set up XPeng from a config entry."""
     hass.data.setdefault(DOMAIN, {})
 
-    # Build API and session from config entry data
-    api = XpengApi(hass)
-    session = Session(hass, entry.data)
+    # Build device_id from mobile (stable identifier)
+    import hashlib
+    mobile = entry.data.get("mobile", "unknown")
+    device_id = hashlib.md5(f"ha-xpeng-{mobile}".encode()).hexdigest()
+
+    # Create API and session
+    api = XpengApi(device_id)
+    uid = entry.data.get("uid", "0")
+    session = Session(api, uid)
+    session.access_token = entry.data.get("access_token")
+    session.refresh_token = entry.data.get("refresh_token")
 
     # Create coordinator
+    loop = asyncio.get_running_loop()
     coordinator = XpengDataCoordinator(
         hass=hass,
         api=api,
         session=session,
-        loop=asyncio.get_event_loop(),
+        loop=loop,
     )
 
     # Initialize coordinator (fetch vehicles)
@@ -59,5 +68,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Unload a config entry."""
     unload_ok = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
     if unload_ok:
-        hass.data[DOMAIN].pop(entry.entry_id, None)
+        coordinator = hass.data[DOMAIN].pop(entry.entry_id, None)
+        if coordinator:
+            await coordinator.async_shutdown()
     return unload_ok
