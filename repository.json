@@ -1,0 +1,7 @@
+{
+    "name": "XPeng HA Integration",
+    "maintainer": "cjameslynn",
+    "filename": "xpeng",
+    "homeassistant": "2024.1.0",
+    "requirements": []
+}
