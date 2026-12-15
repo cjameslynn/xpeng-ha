@@ -1,0 +1,9 @@
+{
+    "name": "XPeng",
+    "render_readme": false,
+    "zip_release": false,
+    "filename": "xpeng.zip",
+    "homeassistant": "2024.1.0",
+    "countries": ["CN"],
+    "iot_class": "cloud_polling"
+}
