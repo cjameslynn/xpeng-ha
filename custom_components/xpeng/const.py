@@ -1,3 +1,4 @@
+DOMAIN = "xpeng"
 """国内链路的客户端常量与 mTLS 客户端证书。
 
 appId 与 secret 来自官方 App 运行进程（见仓库 docs/research/xpeng-app-teardown.md），

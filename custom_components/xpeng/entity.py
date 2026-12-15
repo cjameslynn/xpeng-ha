@@ -2,18 +2,16 @@
 from __future__ import annotations
 
 from homeassistant.helpers.entity import Entity
-from homeassistant.helpers.update_coordinator import CoordinatorEntity
-
-from .const import DOMAIN
 
 
-class XpengEntity(CoordinatorEntity, Entity):
+class XpengEntity(Entity):
     """Base entity for XPeng integration."""
 
     def __init__(self, coordinator, device_info):
         """Initialize the entity."""
-        super().__init__(coordinator)
+        self.coordinator = coordinator
         self._device_info = device_info
+        self._attr_available = True
 
     @property
     def device_info(self):
@@ -23,4 +21,4 @@ class XpengEntity(CoordinatorEntity, Entity):
     @property
     def available(self):
         """Return True if entity is available."""
-        return self.coordinator.last_update_success
+        return self._attr_available

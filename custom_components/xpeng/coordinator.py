@@ -42,6 +42,49 @@ class XpengVehicle:
 
     # -- 状态读取 -----------------------------------------------------------
 
+
+    @property
+    def name(self) -> str:
+        """Vehicle display name."""
+        return self.plate_no or self.vehicle_type_name or self.vin[-6:]
+
+    @property
+    def model(self) -> str:
+        """Vehicle model name."""
+        return self.vehicle_type_name or "XPeng"
+
+
+    async def send_command(self, vin: str, command: str, **kwargs) -> dict:
+        """Route a high-level command to the vehicle's send method."""
+        veh = self.vehicles.get(vin)
+        if not veh:
+            raise ValueError(f"Vehicle {vin} not found")
+        # Map high-level command names to MQTT payloads
+        # This is a simplified mapping; real implementation would use const.py
+        cmd_map = {
+            "lock": ({"action": 1}, 9),
+            "unlock": ({"action": 0}, 9),
+            "sentry_on": ({"action": 2, "settings": [{"code": 1, "value": 1}]}, 8),
+            "sentry_off": ({"action": 2, "settings": [{"code": 1, "value": 0}]}, 8),
+            "sunshade_open": ({"cv": 1}, 12),
+            "sunshade_close": ({"cv": 0}, 12),
+            "windows_open": ({"cv": 2}, 12),
+            "windows_close": ({"cv": 1}, 12),
+            "ac_on": ({"ct": 1}, 3),
+            "ac_off": ({"ct": 2}, 3),
+            "ac_cool": ({"ct": 1, "cv": 6}, 3),
+            "ac_heat": ({"ct": 1, "cv": 8}, 3),
+        }
+        if command not in cmd_map:
+            raise ValueError(f"Unknown command: {command}")
+        msg_content, service_type = cmd_map[command]
+        # Apply any extra kwargs
+        msg_content.update(kwargs)
+        return await veh.send(msg_content, service_type)
+    @property
+    def data(self) -> dict:
+        """Return current status snapshot."""
+        return self.status
     def get(self, *path: str, default: Any = None) -> Any:
         """按子域路径取状态字段，如 get('instant','door','driver_door_lock_st')。"""
         node: Any = self.status
@@ -140,6 +183,39 @@ class XpengDataCoordinator:
 
     # -- 启动 ----------------------------------------------------------------
 
+
+
+    async def send_command(self, vin: str, command: str, **kwargs) -> dict:
+        """Route a high-level command to the vehicle's send method."""
+        veh = self.vehicles.get(vin)
+        if not veh:
+            raise ValueError(f"Vehicle {vin} not found")
+        # Map high-level command names to MQTT payloads
+        # This is a simplified mapping; real implementation would use const.py
+        cmd_map = {
+            "lock": ({"action": 1}, 9),
+            "unlock": ({"action": 0}, 9),
+            "sentry_on": ({"action": 2, "settings": [{"code": 1, "value": 1}]}, 8),
+            "sentry_off": ({"action": 2, "settings": [{"code": 1, "value": 0}]}, 8),
+            "sunshade_open": ({"cv": 1}, 12),
+            "sunshade_close": ({"cv": 0}, 12),
+            "windows_open": ({"cv": 2}, 12),
+            "windows_close": ({"cv": 1}, 12),
+            "ac_on": ({"ct": 1}, 3),
+            "ac_off": ({"ct": 2}, 3),
+            "ac_cool": ({"ct": 1, "cv": 6}, 3),
+            "ac_heat": ({"ct": 1, "cv": 8}, 3),
+        }
+        if command not in cmd_map:
+            raise ValueError(f"Unknown command: {command}")
+        msg_content, service_type = cmd_map[command]
+        # Apply any extra kwargs
+        msg_content.update(kwargs)
+        return await veh.send(msg_content, service_type)
+    @property
+    def data(self) -> dict:
+        """Return vehicle data keyed by VIN for platform access."""
+        return {vin: veh.data for vin, veh in self.vehicles.items()}
     async def async_setup(self) -> None:
         """拉车辆列表 + 起 token 保活任务。"""
         await self._fetch_vehicles()
